@@ -64,13 +64,13 @@ For example, this saves a picture of the cyclotron preset after 120 frames:
 |---|---|
 | Drag / scroll | Orbit the camera / zoom |
 | Click a particle | Show its energy, speed, charge, remaining lifetime and more. Click empty space to close |
-| `N` | Select the next particle |
+| `N` | Select the next particle (hidden photons are skipped) |
 | `1` to `9` | Load a preset |
 | `Space` | Pause or resume |
 | `H` | Hide or show the interface |
 | `Y` | Show or hide photons |
 | `C` | Remove all particles |
-| `Esc` | Quit |
+| `Esc` | Close an open drop-down, otherwise quit |
 
 ### Presets
 
@@ -192,7 +192,13 @@ Photons and neutrinos pass through everything, apart from pair creation.
 
 ## Validation
 
-I ran these checks directly on the physics code, without the graphics. They were one-off scripts and are not in this repository.
+`src/test_physics.py` checks that decays and collisions conserve energy, momentum, charge and baryon number, along with the walls, the beams and the Speed slider. It takes about a second:
+
+```bash
+.venv/bin/python src/test_physics.py
+```
+
+The numbers below come from longer one-off scripts that ran the physics code without the graphics. Those are not in this repository.
 
 **Conservation in single events.** Each row shows the largest error found, relative to the total energy of the event:
 
@@ -251,6 +257,7 @@ Neutrinos are treated as massless, and quarks and gluons are not simulated.
 - **The N-body preset soon stops being an N-body simulation.** Gravity pulls the particles together so hard that they collide and shower. In my test there were more than 900 particles after about 15 frames, so gravity switched off. The total energy under Readings also rises sharply, because it does not count gravitational energy.
 - **There can be at most 2,500 particles.** New ones above the limit are dropped, which breaks conservation. N-body reaches this limit.
 - **Simulation speed follows the frame rate.** Each drawn frame advances time by a fixed amount, so the simulation runs faster on a 120 Hz screen than on a 60 Hz one.
+- **A long timestep misses collisions.** If you raise Timestep, fast particles can jump past each other, and photons get fewer chances to create pairs. The Speed slider avoids this by calculating more substeps above 1×, so 3× takes about three times as much computing.
 - **Walls and outside fields change the totals.** Reflecting walls change total momentum, absorbing walls remove particles, and electric fields add or remove energy.
 - **Runs are not repeatable.** The random numbers are different every time.
 
@@ -265,6 +272,7 @@ src/
   particles.py         particle table: masses, charges, lifetimes, colours and decays
   presets.py           default settings and the nine presets
   render.py            OpenGL drawing
+  test_physics.py      checks of the physics
   requirements.txt     Python packages
   shots/               screenshots used on this page
 ```

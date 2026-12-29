@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Particle physics sandbox. Run:  ./run.sh"""
+import argparse
 import ctypes
 import os
 import struct
@@ -7,14 +8,8 @@ import sys
 import time
 import zlib
 
-import imgui_bundle
-
-# use the same libglfw as imgui_bundle (two copies in one process can crash on macOS)
-_lib = os.path.join(os.path.dirname(imgui_bundle.__file__), "libglfw.3.dylib")
-if os.path.exists(_lib):
-    os.environ.setdefault("PYGLFW_LIBRARY", _lib)
-
-import glfw  # noqa: E402
+import imgui_bundle  # before glfw: it makes glfw use its own copy of the library
+import glfw
 import moderngl
 import numpy as np
 from imgui_bundle import imgui
@@ -23,18 +18,6 @@ import particles as P
 from physics import MAXPAIR, Sim
 from presets import PRESETS, Settings, apply_preset
 from render import Renderer
-
-SCREENSHOT = None
-SHOT_FRAMES = 0
-PRESET_AT_START = 3
-for i, a in enumerate(sys.argv):
-    if a == "--shot":
-        SCREENSHOT, SHOT_FRAMES = sys.argv[i + 1], int(sys.argv[i + 2])
-    if a == "--preset":
-        n = sys.argv[i + 1][:1]  # "4", or an older name such as "4 LHC"
-        if n not in tuple("123456789"):
-            sys.exit(f"--preset takes a number from 1 to {len(PRESETS)}")
-        PRESET_AT_START = int(n) - 1
 
 KEYS = {imgui.Key.space: "pause", imgui.Key.n: "next", imgui.Key.y: "photons",
         imgui.Key.c: "clear", imgui.Key.h: "hide", imgui.Key.escape: "quit"}
@@ -49,6 +32,20 @@ OVERLAY = (imgui.WindowFlags_.no_decoration | imgui.WindowFlags_.no_move | imgui
            | imgui.WindowFlags_.no_saved_settings | imgui.WindowFlags_.always_auto_resize
            | imgui.WindowFlags_.no_bring_to_front_on_focus)
 FONTS = {}
+
+
+def parse_args():
+    ap = argparse.ArgumentParser(prog="run.sh", description="Particle physics sandbox")
+    ap.add_argument("--preset", default="4", metavar="NUMBER", help=f"preset to start with, 1 to {len(PRESETS)}")
+    ap.add_argument("--shot", nargs=2, metavar=("FILE", "FRAMES"),
+                    help="save a PNG after this many frames, without showing a window")
+    args = ap.parse_args()
+    args.preset = args.preset[:1]  # "4", or an older name such as "4 LHC"
+    if args.preset not in tuple("123456789"[:len(PRESETS)]):
+        ap.error(f"--preset takes a number from 1 to {len(PRESETS)}")
+    if args.shot and not args.shot[1].isdecimal():
+        ap.error("--shot takes a file name and a number of frames")
+    return args
 
 
 def write_png(path, rgb, w, h):
@@ -83,7 +80,8 @@ def slider(label, v, lo, hi, digits=2, log=False, unit=""):
     imgui.push_style_var(imgui.StyleVar_.frame_padding, imgui.ImVec2(0, 0))
     imgui.push_font(None, 14.0)  # sets the height of the handle
     imgui.set_next_item_width(width)
-    changed, new = imgui.slider_float(f"##{label}", v, lo, hi, "", imgui.SliderFlags_.logarithmic if log else 0)
+    changed, new = imgui.slider_float(f"##{label}", v, lo, hi, "",
+                                      imgui.SliderFlags_.always_clamp | (imgui.SliderFlags_.logarithmic if log else 0))
     imgui.pop_font()
     imgui.pop_style_var()
     imgui.pop_style_color(3)
@@ -358,7 +356,13 @@ def draw_controls(S, sim, ww, wh, section):
     return opened
 
 
+def selectable(sim, S):
+    """Indices of the particles that are drawn, and so can be selected."""
+    return np.flatnonzero(S.show_photons | (sim.t != P.PHOTON))
+
+
 def main():
+    args = parse_args()
     if not glfw.init():
         sys.exit("glfw init failed")
     glfw.window_hint(glfw.CONTEXT_VERSION_MAJOR, 3)
@@ -366,10 +370,10 @@ def main():
     glfw.window_hint(glfw.OPENGL_PROFILE, glfw.OPENGL_CORE_PROFILE)
     glfw.window_hint(glfw.OPENGL_FORWARD_COMPAT, True)
     glfw.window_hint(glfw.SAMPLES, 4)
-    if SCREENSHOT:
+    if args.shot:
         glfw.window_hint(glfw.VISIBLE, False)
     w, h = 1600, 1000
-    if not SCREENSHOT:  # fit smaller screens, leaving room for the title bar
+    if not args.shot:  # fit smaller screens, leaving room for the title bar
         _, _, sw, sh = glfw.get_monitor_workarea(glfw.get_primary_monitor())
         w, h = min(w, sw), min(h, sh - 30)
     win = glfw.create_window(w, h, "Particle Sandbox", None, None)
@@ -390,7 +394,7 @@ def main():
 
     S = Settings()
     sim = Sim(S)
-    preset = PRESET_AT_START
+    preset = int(args.preset) - 1
     apply_preset(preset, sim, S)
     rend = Renderer(ctx)
     cam = {"yaw": 0.6, "pitch": 0.35, "dist": 52.0}
@@ -406,18 +410,23 @@ def main():
         glfw.poll_events()
         imgui.backends.opengl3_new_frame()
         imgui.backends.glfw_new_frame()
+        # read before new_frame, which closes a drop-down on Esc
+        popup = imgui.is_popup_open("", imgui.PopupFlags_.any_popup)
         imgui.new_frame()
         fbw, fbh = glfw.get_framebuffer_size(win)
         ww, wh = glfw.get_window_size(win)
 
         # ---- keys
-        if not io.want_text_input:
+        if not io.want_text_input and not popup:
             for k, act in KEYS.items():
                 if imgui.is_key_pressed(k, False):
                     if act == "pause":
-                        paused = not paused
-                    elif act == "next" and len(sim.t):
-                        sel = 0 if sel is None else (sel + 1) % len(sim.t)
+                        # with a button highlighted by the arrow keys, space presses that button
+                        paused = paused if io.nav_visible else not paused
+                    elif act == "next":
+                        ids = selectable(sim, S)
+                        later = ids[ids > (-1 if sel is None else sel)]
+                        sel = int((later if len(later) else ids)[0]) if len(ids) else None
                     elif act == "photons":
                         S.show_photons = not S.show_photons
                     elif act == "clear":
@@ -443,17 +452,17 @@ def main():
                 drag_start = (io.mouse_pos.x, io.mouse_pos.y)
             if imgui.is_mouse_released(0) and drag_start is not None:
                 moved = abs(io.mouse_pos.x - drag_start[0]) + abs(io.mouse_pos.y - drag_start[1])
-                if moved < 4 and len(sim.t):
-                    sx, sy = fbw / ww, fbh / wh
-                    pts, ok = rend.project(sim.x, (ww, wh))
+                ids = selectable(sim, S)
+                if moved < 4 and len(ids):
+                    pts, ok = rend.project(sim.x[ids], (ww, wh))
                     d = np.linalg.norm(pts - np.array([io.mouse_pos.x, io.mouse_pos.y]), axis=1)
                     d[~ok] = 1e9
                     k = int(np.argmin(d))
-                    sel = k if d[k] < 25 else None
+                    sel = int(ids[k]) if d[k] < 25 else None
                 drag_start = None
         else:
             drag_start = None
-        if S.auto_orbit and not (io.want_capture_mouse and io.mouse_down[0]) and not io.mouse_down[0]:
+        if not io.mouse_down[0]:
             cam["yaw"] += S.auto_orbit * (time.time() - last_t)
         last_t = time.time()
 
@@ -479,7 +488,7 @@ def main():
             if controls:
                 section = draw_controls(S, sim, ww, wh, section)
             n = len(sim.t)
-            if not n:
+            if sel is not None and sel not in selectable(sim, S):  # cleared, or photons were hidden
                 sel = None
             if sel is not None:
                 draw_details(sim, sel)
@@ -497,11 +506,11 @@ def main():
         imgui.backends.opengl3_render_draw_data(dd)
 
         frame += 1
-        if SCREENSHOT and frame >= SHOT_FRAMES:
+        if args.shot and frame >= int(args.shot[1]):
             data = ctx.screen.read(viewport=(0, 0, fbw, fbh), components=3, alignment=1)
             rows = [data[y * fbw * 3:(y + 1) * fbw * 3] for y in range(fbh)][::-1]
-            write_png(SCREENSHOT, b"".join(rows), fbw, fbh)
-            print("saved", SCREENSHOT, fbw, fbh, "particles:", n, sim.stats)
+            write_png(args.shot[0], b"".join(rows), fbw, fbh)
+            print("saved", args.shot[0], fbw, fbh, "particles:", n, sim.stats)
             break
         glfw.swap_buffers(win)
 

@@ -42,10 +42,6 @@ def _rand_dirs(n, planar=False):
     return v / np.linalg.norm(v, axis=1, keepdims=True)
 
 
-def _fire(sim, t, pos, d, ke, n=1, spread=0.0):
-    sim.spawn(t, pos, d, ke, n=n, spread=spread)
-
-
 def beam(sim, S):
     """Proton beam into a block of nucleons: hadronic cascade."""
     S.B = [0, 0, 1.0]
@@ -55,8 +51,7 @@ def beam(sim, S):
     t = rng.choice([P.PROTON, P.NEUTRON], n)
     sim.add(t, pos, rng.normal(size=(n, 3)) * 0.02)
     for k in range(14):
-        _fire(sim, P.PROTON, np.array([-0.95 * L + k * -0.0, rng.normal() * 0.4, rng.normal() * 0.4]) + np.array([-k * 1.6, 0, 0]),
-              [1, 0, 0], 25.0)
+        sim.spawn(P.PROTON, np.array([-0.95 * L - k * 1.6, rng.normal() * 0.4, rng.normal() * 0.4]), [1, 0, 0], 25.0)
 
 
 def cyclotron(sim, S):
@@ -108,9 +103,9 @@ def photon_storm(sim, S):
 def antimatter(sim, S):
     S.B = [0, 0, 0.5]
     L = S.size
-    for k in range(25):
+    for _ in range(25):
         y, z = rng.normal(size=2) * 0.8
-        sim.spawn(P.PROTON, np.array([-0.9 * L, y, z]) + [-k * 0.0, 0, 0], [1, 0, 0], 1.5, spread=0.03)
+        sim.spawn(P.PROTON, np.array([-0.9 * L, y, z]), [1, 0, 0], 1.5, spread=0.03)
         sim.spawn(P.ANTIPROTON, np.array([0.9 * L, -y, -z]), [-1, 0, 0], 1.5, spread=0.03)
 
 

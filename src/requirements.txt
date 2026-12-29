@@ -2,4 +2,4 @@ numpy
 scipy
 moderngl
 glfw
-imgui-bundle
+imgui-bundle>=1.92.801,<1.94
