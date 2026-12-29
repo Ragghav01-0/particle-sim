@@ -217,11 +217,11 @@ Time to calculate one frame (three substeps) on an Apple M4, without drawing. A 
 
 | Particles | Collisions only | With Coulomb forces |
 |---|---|---|
-| 500 | 0.7 ms | 19 ms |
-| 900 | 1.4 ms | 67 ms |
-| 2,500 (the maximum) | 7.1 ms | not calculated above 900 |
+| 500 | 0.5 ms | 2.4 ms |
+| 900 | 0.9 ms | 7.2 ms |
+| 2,500 (the maximum) | 3.4 ms | not calculated above 900 |
 
-Presets 1 to 7 took between 0.4 and 1.7 ms per frame on average. The physics runs on the CPU with NumPy. Only the drawing uses the GPU.
+Presets 1 to 7 took between 0.5 and 1.5 ms per frame on average. The physics runs on the CPU with NumPy. Only the drawing uses the GPU.
 
 ## What is real and what is not
 

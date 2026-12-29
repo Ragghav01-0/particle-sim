@@ -11,6 +11,7 @@ parent's rest frame and boosted back to the lab.
 """
 import numpy as np
 from scipy.spatial import cKDTree
+from scipy.spatial.distance import cdist
 
 import particles as P
 
@@ -166,18 +167,15 @@ class Sim:
 
     def pair_force(self, M, ch):
         S = self.S
-        x = self.x.astype(np.float32)
-        diff = x[:, None, :] - x[None, :, :]
-        r2 = (diff**2).sum(-1) + 0.15
-        inv3 = r2 ** -1.5
-        np.fill_diagonal(inv3, 0.0)
-        F = np.zeros_like(self.x)
-        if S.coulomb > 0:
-            w = (ch[None, :] * inv3)[:, :, None] * diff
-            F += S.coulomb * ch[:, None] * w.sum(1)
-        if S.gravity > 0:
-            w = (M[None, :] * inv3)[:, :, None] * diff
-            F -= S.gravity * M[:, None] * w.sum(1)
+        x = self.x
+        r2 = cdist(x, x, "sqeuclidean") + 0.15
+        inv3 = 1.0 / (r2 * np.sqrt(r2))
+        F = np.zeros_like(x)
+        # sum_j w_j (x_i - x_j) / r^3, split in two so no N x N x 3 array is needed
+        for k, w in ((S.coulomb, ch), (-S.gravity, M)):
+            if k:
+                w = w[:, None]
+                F += k * w * (x * (inv3 @ w) - inv3 @ (w * x))
         return F
 
     def substep(self, dt):
@@ -260,17 +258,17 @@ class Sim:
             tree = cKDTree(self.x[idx])
             pairs = tree.query_pairs(2.0 * rad[idx].max(), output_type="ndarray")
             vel = self.q / E[:, None]
-            for a, b in pairs:
-                i, j = idx[a], idx[b]
+            # keep only touching, approaching pairs; a collision moves only its own
+            # two particles, and those are then skipped, so this can be done up front
+            I, J = idx[pairs[:, 0]], idx[pairs[:, 1]]
+            D = self.x[I] - self.x[J]
+            dist = np.sqrt((D * D).sum(1))
+            hit = ((dist <= 0.7 * (rad[I] + rad[J])) & (dist >= 1e-9)
+                   & (((vel[I] - vel[J]) * D).sum(1) < 0))
+            for i, j, nrm in zip(I[hit], J[hit], D[hit] / dist[hit, None]):
                 if used[i] or used[j]:
                     continue
-                d = self.x[i] - self.x[j]
-                dist = np.linalg.norm(d)
-                if dist > 0.7 * (rad[i] + rad[j]) or dist < 1e-9:
-                    continue
-                if (vel[i] - vel[j]) @ d >= 0:
-                    continue
-                if self.collide(i, j, d / dist, E, removed, new, emit):
+                if self.collide(i, j, nrm, E, removed, new, emit):
                     used[i] = used[j] = True
 
         # pair production: hard photon near a heavy charged nucleus
