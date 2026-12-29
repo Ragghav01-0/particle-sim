@@ -32,17 +32,20 @@ You need Python 3.11 or newer and a graphics driver with OpenGL 3.3. I have only
 ```bash
 git clone https://github.com/Ragghav01-0/particle-sim.git
 cd particle-sim
-./install.sh                      # once: sets up .venv and installs the packages
-.venv/bin/python src/app.py       # start the simulator
+./run.sh
 ```
 
-`install.sh` plays a small particle collision in the terminal while it works. It is safe to run again, and its log is in `.venv/install.log`. It does not run in the Windows Command Prompt or PowerShell. There, use:
+The first time, `run.sh` calls `install.sh`, which sets up `.venv` and installs the packages while a small particle collision plays in the terminal. After that it starts the simulator straight away. You can also run `./install.sh` yourself, and its log is in `.venv/install.log`.
+
+The scripts do not run in the Windows Command Prompt or PowerShell. There, use:
 
 ```
 py -m venv .venv
 .venv\Scripts\pip install -r src\requirements.txt
 .venv\Scripts\python src\app.py
 ```
+
+Options go after `./run.sh`:
 
 | Option | Meaning | Default |
 |---|---|---|
@@ -52,7 +55,7 @@ py -m venv .venv
 For example, this saves a picture of the cyclotron preset after 120 frames:
 
 ```bash
-.venv/bin/python src/app.py --preset "2 Cycl" --shot cyclotron.png 120
+./run.sh --preset "2 Cycl" --shot cyclotron.png 120
 ```
 
 ### Controls
@@ -243,6 +246,7 @@ Neutrinos are treated as massless, and quarks and gluons are not simulated.
 ## Repository layout
 
 ```
+run.sh                 starts the simulator, installing it first if needed
 install.sh             sets up .venv and installs the packages
 src/
   app.py               window, controls, panels and screenshots

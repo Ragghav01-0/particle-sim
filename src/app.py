@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Particle physics sandbox. Run:  .venv/bin/python src/app.py"""
+"""Particle physics sandbox. Run:  ./run.sh"""
 import ctypes
 import os
 import struct

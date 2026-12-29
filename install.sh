@@ -96,4 +96,4 @@ fi
 echo "$DONE" >> "$LOG"
 [ -n "$anim" ] && wait $anim
 
-printf '\nDone. Start it with:\n\n  .venv/bin/python src/app.py\n\n'
+printf '\nDone. Start it with:\n\n  ./run.sh\n\n'
