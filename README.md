@@ -254,3 +254,7 @@ shots/             screenshots used on this page
 
 1. J. P. Boris, "Relativistic plasma simulation: optimization of a hybrid code", *Proceedings of the Fourth Conference on Numerical Simulation of Plasmas*, Naval Research Laboratory, 1970, pp. 3-67.
 2. S. Navas et al. (Particle Data Group), "Review of Particle Physics", *Physical Review D* 110, 030001, 2024.
+
+## License
+
+[MIT](LICENSE)
