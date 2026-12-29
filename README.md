@@ -2,6 +2,8 @@
 
 Particle Sandbox simulates relativistic particles in a box. They curve in electric and magnetic fields, collide, decay, annihilate and create new particles, while you change the physics with sliders and watch the result in 3D.
 
+**Dont have much commits because I made this on a whim a long time ago and forgot to make a repo for this**
+
 **Author:** Ragghav Karunagaran
 
 ![Two proton beams colliding, with curved tracks of the particles they produced](shots/lhc.png)
