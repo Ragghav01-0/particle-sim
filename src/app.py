@@ -38,7 +38,7 @@ for i, a in enumerate(sys.argv):
 
 KEYS = {imgui.Key.space: "pause", imgui.Key.n: "next", imgui.Key.y: "photons",
         imgui.Key.c: "clear", imgui.Key.h: "hide", imgui.Key.escape: "quit"}
-PRESET_KEYS = {getattr(imgui.Key, f"_{i + 1}"): i for i in range(len(PRESETS))}
+PRESET_KEYS = {getattr(imgui.Key, f"_{i + 1}"): i for i in range(min(len(PRESETS), 9))}
 
 # interface colours are neutral: strong colour is kept for the particles
 TEXT, DIM = imgui.ImVec4(0.90, 0.91, 0.93, 1.0), imgui.ImVec4(0.60, 0.63, 0.68, 1.0)

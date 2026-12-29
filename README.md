@@ -6,9 +6,9 @@ Particle Sandbox simulates relativistic particles in a box. They curve in electr
 
 **Author:** Ragghav Karunagaran
 
-![Two proton beams colliding, with curved tracks of the particles they produced](src/shots/lhc.png)
+![Two proton beams colliding, with curved tracks of the particles they produced](src/shots/collider.png)
 
-*The `4 LHC` preset shortly after two proton beams meet. Red spheres are protons, green are charged pions, yellow are neutral pions and the glowing points are photons. Tracks curve because of a magnetic field along z.*
+*The Proton collider preset shortly after two proton beams meet. Red spheres are protons, green are charged pions, yellow are neutral pions and the glowing points are photons. Tracks curve because of a magnetic field along z.*
 
 It is a toy model. The motion, time dilation and energy-momentum bookkeeping follow special relativity, but the lifetimes, particle sizes and reaction probabilities are chosen so that things are easy to watch. See [What is real and what is not](#what-is-real-and-what-is-not).
 
@@ -49,13 +49,13 @@ Options go after `./run.sh`:
 
 | Option | Meaning | Default |
 |---|---|---|
-| `--preset "NAME"` | Preset to start with, using its full name, such as `"2 Cycl"` | `"4 LHC"` |
+| `--preset NUMBER` | [Preset](#presets) to start with, from 1 to 9 | 4 |
 | `--shot FILE FRAMES` | Run without showing a window, save a PNG after that many frames, then quit | off |
 
 For example, this saves a picture of the cyclotron preset after 120 frames:
 
 ```bash
-./run.sh --preset "2 Cycl" --shot cyclotron.png 120
+./run.sh --preset 2 --shot cyclotron.png 120
 ```
 
 ### Controls
@@ -63,10 +63,11 @@ For example, this saves a picture of the cyclotron preset after 120 frames:
 | Input | Action |
 |---|---|
 | Drag / scroll | Orbit the camera / zoom |
-| Click a particle | Show its mass, charge, energy, speed and remaining lifetime |
+| Click a particle | Show its energy, speed, charge, remaining lifetime and more. Click empty space to close |
 | `N` | Select the next particle |
-| `1` to `9`, `0` | Load a preset |
+| `1` to `9` | Load a preset |
 | `Space` | Pause or resume |
+| `H` | Hide or show the interface |
 | `Y` | Show or hide photons |
 | `C` | Remove all particles |
 | `Esc` | Quit |
@@ -75,31 +76,41 @@ For example, this saves a picture of the cyclotron preset after 120 frames:
 
 | Key | Name | What happens |
 |---|---|---|
-| 1 | Beam | 14 protons at 25 GeV hit a block of 60 protons and neutrons and start a shower |
-| 2 | Cycl | 70 mixed charged particles spiral in a strong magnetic field |
-| 3 | Gas | 260 mixed particles bounce around the box |
-| 4 | LHC | Two beams of 10 protons, 100 GeV each, collide head-on |
-| 5 | e+e- | Beams of 40 electrons and 40 positrons at 3 GeV annihilate into photons or muon pairs |
-| 6 | Gamma | 45 photons (10 MeV to 5 GeV) pass through 50 protons and create electron-positron pairs |
-| 7 | p-pbar | 25 protons meet 25 antiprotons and annihilate into pions |
+| 1 | Proton beam | 14 protons at 25 GeV hit a block of 60 protons and neutrons and start a shower |
+| 2 | Cyclotron | 70 mixed charged particles spiral in a strong magnetic field |
+| 3 | Particle gas | 260 mixed particles bounce around the box |
+| 4 | Proton collider | Two beams of 10 protons, 100 GeV each, collide head-on |
+| 5 | Electron–positron | Beams of 40 electrons and 40 positrons at 3 GeV annihilate into photons or muon pairs |
+| 6 | Gamma rays | 45 photons (10 MeV to 5 GeV) pass through 50 protons and create electron-positron pairs |
+| 7 | Antimatter | 25 protons meet 25 antiprotons and annihilate into pions |
 | 8 | N-body | 130 protons and neutrons collapse under a greatly exaggerated gravity |
-| 9, 0 | Play, Min | Both are an empty box for your own experiments: use the Spawn panel |
+| 9 | Empty box | Nothing, until you add particles from the Controls panel |
 
 Energies are kinetic energies per particle.
 
 ![Photons creating electron-positron pairs near protons](src/shots/gamma.png)
 
-*The `6 Gamma` preset. Yellow tracks are photons. Where one converts near a proton (red), an electron (blue) and a positron (orange) curl away in opposite directions.*
+*The Gamma rays preset. Yellow tracks are photons. Where one converts near a proton (red), an electron (blue) and a positron (orange) curl away in opposite directions.*
 
 ### Settings
 
-| Panel | What you can change |
-|---|---|
-| Physics | Timestep, substeps per frame, time speed, speed of light, Coulomb and gravity strength, all three components of the E and B fields, pair-creation threshold and probability, inelastic probability |
-| Boundary / View | Walls that reflect, wrap around or absorb, box size, particle size, trail length, automatic camera rotation |
-| Spawn | Particle type, kinetic energy (1 MeV to 1,000 GeV) and spread, fired singly or in bursts of 20 |
+![The Cyclotron preset with the Controls panel open and one electron selected](src/shots/controls.png)
 
-Loading a preset resets the Physics and Boundary settings, but keeps your Spawn and camera-rotation settings.
+*The Controls panel on the right, and the details of a selected electron on the left.*
+
+Click **Controls** to open the panel. Drag a slider, or Cmd-click it (Ctrl-click on Windows and Linux) to type a value.
+
+| Section | What it holds |
+|---|---|
+| Fields | All three components of the magnetic and electric fields |
+| Forces | Strength of the Coulomb force and gravity between particles |
+| Interactions | Pair-creation threshold and chance, and the chance that a high-energy collision is inelastic |
+| Time | Speed, timestep, substeps per frame and the speed of light |
+| Box and view | Walls that reflect, wrap around or absorb, box size, particle size, trail length, camera rotation, photons on or off |
+| Add particles | Particle type, kinetic energy (1 MeV to 1,000 GeV) and spread, added singly or 20 at a time |
+| Readings | Total energy, momentum and charge, and how many collisions, decays, annihilations and pairs there have been |
+
+Loading a preset resets everything except the Add particles settings, camera rotation and whether photons are shown.
 
 ## Particles
 
@@ -236,8 +247,8 @@ Neutrinos are treated as massless, and quarks and gluons are not simulated.
 
 ## Limitations
 
-- **Coulomb and gravity switch off above 900 particles.** This keeps the program responsive, but there is no message on screen.
-- **The N-body preset soon stops being an N-body simulation.** Gravity pulls the particles together so hard that they collide and shower. In my test there were more than 900 particles after about 15 frames, so gravity switched off. The energy in the Stats panel also rises sharply, because the panel does not count gravitational energy.
+- **Coulomb and gravity switch off above 900 particles.** This keeps the program responsive. A message appears while they are off.
+- **The N-body preset soon stops being an N-body simulation.** Gravity pulls the particles together so hard that they collide and shower. In my test there were more than 900 particles after about 15 frames, so gravity switched off. The total energy under Readings also rises sharply, because it does not count gravitational energy.
 - **There can be at most 2,500 particles.** New ones above the limit are dropped, which breaks conservation. N-body reaches this limit.
 - **Simulation speed follows the frame rate.** Each drawn frame advances time by a fixed amount, so the simulation runs faster on a 120 Hz screen than on a 60 Hz one.
 - **Walls and outside fields change the totals.** Reflecting walls change total momentum, absorbing walls remove particles, and electric fields add or remove energy.
@@ -249,19 +260,18 @@ Neutrinos are treated as massless, and quarks and gluons are not simulated.
 run.sh                 starts the simulator, installing it first if needed
 install.sh             sets up .venv and installs the packages
 src/
-  app.py               window, controls, panels and screenshots
+  app.py               window, interface and screenshots
   physics.py           motion, forces, decays, collisions and pair creation
   particles.py         particle table: masses, charges, lifetimes, colours and decays
-  presets.py           default settings and the ten presets
+  presets.py           default settings and the nine presets
   render.py            OpenGL drawing
-  imgui.ini            saved panel layout
   requirements.txt     Python packages
   shots/               screenshots used on this page
 ```
 
 **To add a particle**, add a row to `_TABLE` in `src/particles.py` and its name to the list of constants below it, in the same order. If it is unstable, also add its products to `DECAYS`.
 
-**To add a preset**, write a function in `src/presets.py` that takes `(sim, S)` and add it to `PRESETS`. It gets a button automatically. The number keys only cover the first ten.
+**To add a preset**, write a function in `src/presets.py` that takes `(sim, S)` and add it to `PRESETS` with a name and a short description. It appears in the preset row automatically, but only the first nine get a number key.
 
 ## References
 
