@@ -1,0 +1,5 @@
+numpy
+scipy
+moderngl
+glfw
+imgui-bundle
