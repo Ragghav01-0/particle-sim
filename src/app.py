@@ -20,7 +20,7 @@ import numpy as np
 from imgui_bundle import imgui
 
 import particles as P
-from physics import Sim
+from physics import MAXPAIR, Sim
 from presets import PRESETS, Settings, apply_preset
 from render import Renderer
 
@@ -37,13 +37,14 @@ for i, a in enumerate(sys.argv):
         PRESET_AT_START = int(n) - 1
 
 KEYS = {imgui.Key.space: "pause", imgui.Key.n: "next", imgui.Key.y: "photons",
-        imgui.Key.c: "clear", imgui.Key.escape: "quit"}
+        imgui.Key.c: "clear", imgui.Key.h: "hide", imgui.Key.escape: "quit"}
 PRESET_KEYS = {getattr(imgui.Key, f"_{i + 1}"): i for i in range(len(PRESETS))}
 
 # interface colours are neutral: strong colour is kept for the particles
 TEXT, DIM = imgui.ImVec4(0.90, 0.91, 0.93, 1.0), imgui.ImVec4(0.60, 0.63, 0.68, 1.0)
 WHITE, CLEAR = imgui.ImVec4(1, 1, 1, 1), imgui.ImVec4(0, 0, 0, 0)
 MARGIN = 36
+MIN_SIZE = 1100, 680  # below this the parts of the interface would overlap
 OVERLAY = (imgui.WindowFlags_.no_decoration | imgui.WindowFlags_.no_move | imgui.WindowFlags_.no_background
            | imgui.WindowFlags_.no_saved_settings | imgui.WindowFlags_.always_auto_resize
            | imgui.WindowFlags_.no_bring_to_front_on_focus)
@@ -97,13 +98,6 @@ def choice(label, k, options):
     k = imgui.combo(f"##{label}", int(k), options)[1]
     imgui.dummy(imgui.ImVec2(0, 3))
     return int(k)
-
-
-def window(title, x, y, w, h):
-    imgui.set_next_window_pos(imgui.ImVec2(x, y), imgui.Cond_.first_use_ever)
-    imgui.set_next_window_size(imgui.ImVec2(w, h), imgui.Cond_.first_use_ever)
-    r = imgui.begin(title)
-    return r[0] if isinstance(r, tuple) else r
 
 
 def load_style():
@@ -168,6 +162,52 @@ def draw_key(sim, wh):
         count = str(c)
         imgui.same_line(170 - imgui.calc_text_size(count).x)
         imgui.text_disabled(count)
+    imgui.end()
+
+
+def draw_details(sim, k):
+    """Card about particle number k."""
+    t = int(sim.t[k])
+    E, M = float(sim.energy()[k]), P.MASS[t]
+    imgui.set_next_window_pos(imgui.ImVec2(MARGIN, 106))
+    imgui.set_next_window_size(imgui.ImVec2(270, 0))
+    imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(18, 14))
+    imgui.begin("##details", None, imgui.WindowFlags_.no_decoration | imgui.WindowFlags_.no_move
+                | imgui.WindowFlags_.no_saved_settings | imgui.WindowFlags_.no_inputs)
+    imgui.pop_style_var()
+    p = imgui.get_cursor_screen_pos()
+    imgui.get_window_draw_list().add_circle_filled(
+        imgui.ImVec2(p.x + 5, p.y + imgui.get_text_line_height() / 2), 5,
+        imgui.color_convert_float4_to_u32(imgui.ImVec4(*P.COLOR[t], 1)))
+    imgui.dummy(imgui.ImVec2(10, 0))
+    imgui.same_line(0, 12)
+    imgui.push_font(FONTS["Bold"], 16.0)
+    imgui.text(P.NAMES[t])
+    imgui.pop_font()
+    imgui.dummy(imgui.ImVec2(0, 2))
+    row("Total energy", f"{E:,.4f} GeV")
+    row("Kinetic energy", f"{E - M:,.4f} GeV")
+    row("Mass", f"{M * 1000:,.3f} MeV")
+    row("Charge", f"{int(P.CHARGE[t]):+d}" if P.CHARGE[t] else "0")
+    if M:
+        # rounded down: a particle with mass never quite reaches 1
+        row("Speed", f"{np.floor(np.linalg.norm(sim.q[k]) / E * 1e6) / 1e6:.6f} c")
+        row("Clock slowed by", f"{E / M:,.2f}×")
+    else:
+        row("Speed", "1 c")
+    row("Lifetime left", f"{max(sim.tau[k], 0):.2f}" if np.isfinite(P.TAU[t]) else "Stable")
+    row("Position", "{:.1f}, {:.1f}, {:.1f}".format(*sim.x[k]))
+    imgui.end()
+
+
+def draw_message(text, ww, wh):
+    imgui.set_next_window_pos(imgui.ImVec2(ww / 2, wh - 92), 0, imgui.ImVec2(0.5, 1))
+    imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(16, 9))
+    imgui.begin("##message", None, imgui.WindowFlags_.no_decoration | imgui.WindowFlags_.no_move
+                | imgui.WindowFlags_.no_saved_settings | imgui.WindowFlags_.no_inputs
+                | imgui.WindowFlags_.always_auto_resize | imgui.WindowFlags_.no_focus_on_appearing)
+    imgui.pop_style_var()
+    imgui.text(text)
     imgui.end()
 
 
@@ -328,9 +368,14 @@ def main():
     glfw.window_hint(glfw.SAMPLES, 4)
     if SCREENSHOT:
         glfw.window_hint(glfw.VISIBLE, False)
-    win = glfw.create_window(1600, 1000, "Particle Sandbox", None, None)
+    w, h = 1600, 1000
+    if not SCREENSHOT:  # fit smaller screens, leaving room for the title bar
+        _, _, sw, sh = glfw.get_monitor_workarea(glfw.get_primary_monitor())
+        w, h = min(w, sw), min(h, sh - 30)
+    win = glfw.create_window(w, h, "Particle Sandbox", None, None)
     if not win:
         sys.exit("could not create window")
+    glfw.set_window_size_limits(win, *MIN_SIZE, glfw.DONT_CARE, glfw.DONT_CARE)
     glfw.make_context_current(win)
     glfw.swap_interval(1)
 
@@ -352,6 +397,7 @@ def main():
     paused = controls = False
     sel = None
     section = "Fields"
+    hidden = None  # when the interface was hidden
     last_t = time.time()
     frame = 0
     drag_start = None
@@ -377,6 +423,8 @@ def main():
                     elif act == "clear":
                         sim.clear()
                         sel = None
+                    elif act == "hide":
+                        hidden = time.time() if hidden is None else None
                     elif act == "quit":
                         glfw.set_window_should_close(win, True)
             for k, i in PRESET_KEYS.items():
@@ -411,43 +459,36 @@ def main():
 
         # ---- simulate
         if not paused:
+            picked = None if sel is None else sim.id[sel]
             sim.step()
-        sim.record_trails()
+            if sel is not None:  # follow the particle: its place in the arrays can change
+                k = np.flatnonzero(sim.id == picked)
+                sel = int(k[0]) if len(k) else None
+            sim.record_trails()
         n = len(sim.t)
-        if sel is not None and sel >= n:
-            sel = None
 
         # ---- UI
-        paused, controls = draw_top_bar(ww, n, paused, controls)
-        clicked = draw_presets(ww, wh, preset)
-        if clicked is not None:
-            preset, sel = clicked, None
-            apply_preset(preset, sim, S)
+        if hidden is None:
+            paused, controls = draw_top_bar(ww, n, paused, controls)
+            clicked = draw_presets(ww, wh, preset)
+            if clicked is not None:
+                preset, sel = clicked, None
+                apply_preset(preset, sim, S)
+            draw_title(preset)
+            draw_key(sim, wh)
+            if controls:
+                section = draw_controls(S, sim, ww, wh, section)
             n = len(sim.t)
-        draw_title(preset)
-        draw_key(sim, wh)
-        if controls:
-            section = draw_controls(S, sim, ww, wh, section)
-            if not len(sim.t):
+            if not n:
                 sel = None
-        if sel is not None:
-            if window("Inspector", MARGIN, 110, 310, 190):
-                if sel is None or n == 0:
-                    imgui.text_disabled("nothing selected")
-                else:
-                    t = int(sim.t[sel])
-                    E = float(sim.energy()[sel])
-                    M = P.MASS[t]
-                    beta = float(np.linalg.norm(sim.q[sel]) / E)
-                    imgui.text_colored(imgui.ImVec4(*P.COLOR[t], 1.0), f"#{sel}  {P.NAMES[t]}")
-                    imgui.text(f"m = {M * 1000:.3f} MeV   q = {int(P.CHARGE[t]):+d}")
-                    imgui.text(f"E = {E:.4f} GeV   KE = {E - M:.4f}")
-                    imgui.text(f"beta = {beta:.6f}   gamma = {(E / M) if M > 0 else float('inf'):.2f}")
-                    p = sim.x[sel]
-                    imgui.text(f"pos: ({p[0]:.1f}, {p[1]:.1f}, {p[2]:.1f})")
-                    tau = P.TAU[t]
-                    imgui.text("stable" if not np.isfinite(tau) else f"decays in ~{max(sim.tau[sel], 0):.2f} (proper)")
-            imgui.end()
+            if sel is not None:
+                draw_details(sim, sel)
+            forces = [f for f, on in (("Coulomb force", S.coulomb), ("gravity", S.gravity)) if on]
+            if forces and n > MAXPAIR:
+                text = " and ".join(forces)
+                draw_message(f"{text[0].upper()}{text[1:]} off: more than {MAXPAIR} particles", ww, wh)
+        elif time.time() - hidden < 2.5:
+            draw_message("Press H to show the interface", ww, wh)
 
         # ---- draw
         imgui.render()

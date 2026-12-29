@@ -96,6 +96,7 @@ def pions_for_energy(W, lo, hi, charged_pairs_only=False):
 class Sim:
     def __init__(self, S):
         self.S = S
+        self.next_id = 0
         self.clear()
 
     # -- bookkeeping ----------------------------------------------------
@@ -103,6 +104,7 @@ class Sim:
         self.x = np.zeros((0, 3))
         self.q = np.zeros((0, 3))
         self.t = np.zeros(0, int)
+        self.id = np.zeros(0, int)
         self.tau = np.zeros(0)
         self.hist = np.zeros((0, TMAX, 3))
         self.time = 0.0
@@ -122,13 +124,15 @@ class Sim:
         self.x = np.vstack([self.x, x])
         self.q = np.vstack([self.q, q])
         self.t = np.concatenate([self.t, types])
+        self.id = np.concatenate([self.id, self.next_id + np.arange(len(types))])
+        self.next_id += len(types)
         self.tau = np.concatenate([self.tau, tau])
         self.hist = np.concatenate([self.hist, np.repeat(x[:, None, :], TMAX, axis=1)])
 
     def remove(self, mask):
         keep = ~mask
-        self.x, self.q, self.t, self.tau, self.hist = (
-            self.x[keep], self.q[keep], self.t[keep], self.tau[keep], self.hist[keep])
+        self.x, self.q, self.t, self.id, self.tau, self.hist = (
+            self.x[keep], self.q[keep], self.t[keep], self.id[keep], self.tau[keep], self.hist[keep])
 
     def energy(self):
         M = P.MASS[self.t]
