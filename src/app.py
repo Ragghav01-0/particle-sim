@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Particle physics sandbox. Run:  .venv/bin/python app.py"""
+"""Particle physics sandbox. Run:  .venv/bin/python src/app.py"""
 import ctypes
 import os
 import struct
@@ -82,6 +82,7 @@ def main():
     ctx = moderngl.create_context()
     imgui.create_context()
     io = imgui.get_io()
+    io.set_ini_filename(os.path.join(os.path.dirname(os.path.abspath(__file__)), "imgui.ini"))
     io.config_flags |= imgui.ConfigFlags_.nav_enable_keyboard
     imgui.style_colors_dark()
     st = imgui.get_style()

@@ -6,7 +6,7 @@ Particle Sandbox simulates relativistic particles in a box. They curve in electr
 
 **Author:** Ragghav Karunagaran
 
-![Two proton beams colliding, with curved tracks of the particles they produced](shots/lhc.png)
+![Two proton beams colliding, with curved tracks of the particles they produced](src/shots/lhc.png)
 
 *The `4 LHC` preset shortly after two proton beams meet. Red spheres are protons, green are charged pions, yellow are neutral pions and the glowing points are photons. Tracks curve because of a magnetic field along z.*
 
@@ -27,14 +27,21 @@ The details are under [Validation](#validation).
 
 ## Running it
 
-You need Python 3 and a graphics driver with OpenGL 3.3. I have only tested it with Python 3.12 on macOS (Apple M4).
+You need Python 3.11 or newer and a graphics driver with OpenGL 3.3. I have only tested it with Python 3.12 on macOS (Apple M4).
 
 ```bash
 git clone https://github.com/Ragghav01-0/particle-sim.git
 cd particle-sim
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-.venv/bin/python app.py
+./install.sh                      # once: sets up .venv and installs the packages
+.venv/bin/python src/app.py       # start the simulator
+```
+
+`install.sh` plays a small particle collision in the terminal while it works. It is safe to run again, and its log is in `.venv/install.log`. It does not run in the Windows Command Prompt or PowerShell. There, use:
+
+```
+py -m venv .venv
+.venv\Scripts\pip install -r src\requirements.txt
+.venv\Scripts\python src\app.py
 ```
 
 | Option | Meaning | Default |
@@ -45,7 +52,7 @@ python3 -m venv .venv
 For example, this saves a picture of the cyclotron preset after 120 frames:
 
 ```bash
-.venv/bin/python app.py --preset "2 Cycl" --shot cyclotron.png 120
+.venv/bin/python src/app.py --preset "2 Cycl" --shot cyclotron.png 120
 ```
 
 ### Controls
@@ -77,7 +84,7 @@ For example, this saves a picture of the cyclotron preset after 120 frames:
 
 Energies are kinetic energies per particle.
 
-![Photons creating electron-positron pairs near protons](shots/gamma.png)
+![Photons creating electron-positron pairs near protons](src/shots/gamma.png)
 
 *The `6 Gamma` preset. Yellow tracks are photons. Where one converts near a proton (red), an electron (blue) and a positron (orange) curl away in opposite directions.*
 
@@ -116,12 +123,12 @@ Every substep has three parts:
 
 | Part | Choice | Code |
 |---|---|---|
-| Motion in E and B fields | Relativistic Boris method | `Sim.substep` in `physics.py` |
+| Motion in E and B fields | Relativistic Boris method | `Sim.substep` in `src/physics.py` |
 | Coulomb and gravity | Direct sum over all pairs, softened at short range | `Sim.pair_force` |
 | Finding collisions | k-d tree (SciPy) | `Sim.interactions` |
 | Decay and collision products | Two-body splitting in the rest frame, repeated for three or more products, then a Lorentz boost | `decay_products` |
-| Drawing | OpenGL through ModernGL: instanced spheres, glow sprites and fading trails | `render.py` |
-| Interface | Dear ImGui | `app.py` |
+| Drawing | OpenGL through ModernGL: instanced spheres, glow sprites and fading trails | `src/render.py` |
+| Interface | Dear ImGui | `src/app.py` |
 
 ### Main equations
 
@@ -236,19 +243,21 @@ Neutrinos are treated as massless, and quarks and gluons are not simulated.
 ## Repository layout
 
 ```
-app.py             window, controls, panels and screenshots
-physics.py         motion, forces, decays, collisions and pair creation
-particles.py       particle table: masses, charges, lifetimes, colours and decays
-presets.py         default settings and the ten presets
-render.py          OpenGL drawing
-imgui.ini          saved panel layout
-requirements.txt   Python packages
-shots/             screenshots used on this page
+install.sh             sets up .venv and installs the packages
+src/
+  app.py               window, controls, panels and screenshots
+  physics.py           motion, forces, decays, collisions and pair creation
+  particles.py         particle table: masses, charges, lifetimes, colours and decays
+  presets.py           default settings and the ten presets
+  render.py            OpenGL drawing
+  imgui.ini            saved panel layout
+  requirements.txt     Python packages
+  shots/               screenshots used on this page
 ```
 
-**To add a particle**, add a row to `_TABLE` in `particles.py` and its name to the list of constants below it, in the same order. If it is unstable, also add its products to `DECAYS`.
+**To add a particle**, add a row to `_TABLE` in `src/particles.py` and its name to the list of constants below it, in the same order. If it is unstable, also add its products to `DECAYS`.
 
-**To add a preset**, write a function in `presets.py` that takes `(sim, S)` and add it to `PRESETS`. It gets a button automatically. The number keys only cover the first ten.
+**To add a preset**, write a function in `src/presets.py` that takes `(sim, S)` and add it to `PRESETS`. It gets a button automatically. The number keys only cover the first ten.
 
 ## References
 
