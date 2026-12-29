@@ -62,9 +62,41 @@ def write_png(path, rgb, w, h):
     open(path, "wb").write(png)
 
 
-def slider(label, v, lo, hi, fmt="%.3f", log=False):
-    flags = imgui.SliderFlags_.logarithmic if log else 0
-    return imgui.slider_float(label, v, lo, hi, fmt, flags)[1]
+def row(label, value):
+    imgui.text(label)
+    imgui.same_line(imgui.get_cursor_pos_x() + imgui.get_content_region_avail().x - imgui.calc_text_size(value).x)
+    imgui.text_disabled(value)
+
+
+def slider(label, v, lo, hi, digits=2, log=False, unit=""):
+    """Label and value on one line, with a thin track below."""
+    row(label, f"{v:,.{digits}f}{unit}")
+    width = imgui.get_content_region_avail().x
+    p = imgui.get_cursor_screen_pos()
+    y = p.y + 8
+    imgui.get_window_draw_list().add_line(
+        imgui.ImVec2(p.x + 2, y), imgui.ImVec2(p.x + width - 2, y),
+        imgui.color_convert_float4_to_u32(imgui.ImVec4(0.21, 0.23, 0.28, 1)), 3.0)
+    for c in (imgui.Col_.frame_bg, imgui.Col_.frame_bg_hovered, imgui.Col_.frame_bg_active):
+        imgui.push_style_color(c, CLEAR)
+    imgui.push_style_var(imgui.StyleVar_.frame_padding, imgui.ImVec2(0, 0))
+    imgui.push_font(None, 14.0)  # sets the height of the handle
+    imgui.set_next_item_width(width)
+    changed, new = imgui.slider_float(f"##{label}", v, lo, hi, "", imgui.SliderFlags_.logarithmic if log else 0)
+    imgui.pop_font()
+    imgui.pop_style_var()
+    imgui.pop_style_color(3)
+    imgui.dummy(imgui.ImVec2(0, 3))
+    # round to what is shown, so that a field reading 0.00 really is off
+    return round(new, digits) + 0.0 if changed else v
+
+
+def choice(label, k, options):
+    imgui.text(label)
+    imgui.set_next_item_width(-1)
+    k = imgui.combo(f"##{label}", int(k), options)[1]
+    imgui.dummy(imgui.ImVec2(0, 3))
+    return int(k)
 
 
 def window(title, x, y, w, h):
@@ -82,6 +114,7 @@ def load_style():
     st = imgui.get_style()
     st.window_rounding, st.frame_rounding, st.grab_rounding = 8.0, 5.0, 5.0
     st.window_border_size = 0.0
+    st.grab_min_size, st.scrollbar_size = 10.0, 8.0
     st.frame_padding = imgui.ImVec2(12, 6)
     C = imgui.Col_
     for col, rgba in {
@@ -91,10 +124,11 @@ def load_style():
             C.frame_bg: (0.13, 0.145, 0.18, 1), C.frame_bg_hovered: (0.17, 0.19, 0.23, 1),
             C.frame_bg_active: (0.20, 0.22, 0.27, 1), C.slider_grab: (0.72, 0.74, 0.78, 1),
             C.slider_grab_active: (1, 1, 1, 1), C.check_mark: (0.90, 0.91, 0.93, 1),
+            C.checkbox_selected_bg: (0.13, 0.145, 0.18, 1),
             C.button: (0.106, 0.122, 0.153, 1), C.button_hovered: (0.17, 0.19, 0.23, 1),
             C.button_active: (0.23, 0.255, 0.31, 1), C.header: (0.17, 0.19, 0.23, 1),
             C.header_hovered: (0.20, 0.22, 0.27, 1), C.header_active: (0.23, 0.255, 0.31, 1),
-            C.separator: (0.16, 0.175, 0.21, 1), C.nav_cursor: (0.90, 0.91, 0.93, 1)}.items():
+            C.separator: (0.16, 0.175, 0.21, 1), C.scrollbar_bg: (0, 0, 0, 0), C.nav_cursor: (0.90, 0.91, 0.93, 1)}.items():
         st.set_color_(col, imgui.ImVec4(*rgba))
 
 
@@ -185,6 +219,105 @@ def draw_presets(ww, wh, current):
     return clicked
 
 
+def fields_section(S, sim):
+    for name, F in (("Magnetic", S.B), ("Electric", S.E)):
+        for i, ax in enumerate("xyz"):
+            F[i] = slider(f"{name} field, {ax}", F[i], -5.0, 5.0)
+
+
+def forces_section(S, sim):
+    S.coulomb = slider("Coulomb force", S.coulomb, 0.0, 30.0)
+    S.gravity = slider("Gravity", S.gravity, 0.0, 10.0)
+
+
+def interactions_section(S, sim):
+    S.pair_thr = slider("Pair creation threshold", S.pair_thr, 1.1, 200.0, 1, log=True, unit=" MeV")
+    S.pair_prob = slider("Pair creation chance", S.pair_prob, 0.0, 0.3, 3)
+    S.inel_prob = slider("Inelastic collision chance", S.inel_prob, 0.0, 1.0)
+
+
+def time_section(S, sim):
+    S.time_x = slider("Speed", S.time_x, 0.0, 3.0, unit="×")
+    S.dt = slider("Timestep", S.dt, 0.001, 0.03, 4)
+    S.substeps = int(slider("Substeps per frame", S.substeps, 1, 8, 0))
+    S.C = slider("Speed of light", S.C, 3.0, 60.0, 1)
+
+
+def view_section(S, sim):
+    S.bmode = choice("Walls", S.bmode, ["Reflect", "Wrap around", "Absorb"])
+    S.size = slider("Box size", S.size, 6.0, 50.0, 1)
+    S.psize = slider("Particle size", S.psize, 0.05, 0.6)
+    S.trail = int(slider("Trail length", S.trail, 2, 96, 0))
+    S.auto_orbit = slider("Camera rotation", S.auto_orbit, 0.0, 0.5)
+    S.show_photons = imgui.checkbox("Show photons", S.show_photons)[1]
+
+
+def add_section(S, sim):
+    S.spawn_type = choice("Particle", S.spawn_type, P.NAMES)
+    S.spawn_ke = slider("Kinetic energy", S.spawn_ke, 0.001, 1000.0, 3, log=True, unit=" GeV")
+    S.spread = slider("Spread", S.spread, 0.0, 1.0)
+    w = imgui.ImVec2((imgui.get_content_region_avail().x - 2 * imgui.get_style().item_spacing.x) / 3, 0)
+    for label, count in (("Add 1", 1), ("Add 20", 20)):
+        if imgui.button(label, w):
+            sim.spawn(S.spawn_type, np.array([-0.85 * S.size, 0.0, 0.0]), [1, 0, 0], S.spawn_ke, count, S.spread)
+        imgui.same_line()
+    if imgui.button("Clear all", w):
+        sim.clear()
+
+
+def readings_section(S, sim):
+    E, q = sim.total_four_momentum()
+    row("Total energy", f"{E:,.1f} GeV")
+    row("Kinetic energy", f"{sim.kinetic_energy():,.1f} GeV")
+    row("Total momentum", f"{np.linalg.norm(q):,.1f} GeV/c")
+    row("Total charge", f"{int(P.CHARGE[sim.t].sum()):+d}")
+    for key, label in (("collisions", "Elastic collisions"), ("inelastic", "Inelastic collisions"), ("decays", "Decays"),
+                       ("annihilations", "Annihilations"), ("pairs", "Pairs created")):
+        row(label, f"{sim.stats[key]:,}")
+    row("Simulation time", f"{sim.time:,.1f}")
+    row("Frames simulated", f"{sim.steps:,}")
+
+
+SECTIONS = {"Fields": fields_section, "Forces": forces_section, "Interactions": interactions_section,
+            "Time": time_section, "Box and view": view_section, "Add particles": add_section,
+            "Readings": readings_section}
+
+
+def draw_controls(S, sim, ww, wh, section):
+    """Panel with one section open at a time. Returns the open section, or None."""
+    top = 76
+    imgui.set_next_window_pos(imgui.ImVec2(ww - MARGIN, top), 0, imgui.ImVec2(1, 0))
+    imgui.set_next_window_size_constraints(imgui.ImVec2(320, 0), imgui.ImVec2(320, max(wh - top - 80, 120)))
+    imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(20, 10))
+    imgui.begin("##controls", None, imgui.WindowFlags_.no_title_bar | imgui.WindowFlags_.no_resize
+                | imgui.WindowFlags_.no_move | imgui.WindowFlags_.no_saved_settings
+                | imgui.WindowFlags_.always_auto_resize)
+    imgui.pop_style_var()
+    opened = section
+    for k, (name, body) in enumerate(SECTIONS.items()):
+        if k:
+            imgui.separator()
+        p, width = imgui.get_cursor_screen_pos(), imgui.get_content_region_avail().x
+        imgui.push_style_var(imgui.StyleVar_.selectable_text_align, imgui.ImVec2(0, 0.5))
+        imgui.push_font(FONTS["Bold" if name == section else "Regular"], 16.0)
+        if imgui.selectable(name, False, 0, imgui.ImVec2(0, 32))[0]:
+            opened = None if name == section else name
+        imgui.pop_font()
+        imgui.pop_style_var()
+        # plus or minus sign at the right edge
+        d, x, y = imgui.get_window_draw_list(), p.x + width - 8, p.y + 16
+        col = imgui.color_convert_float4_to_u32(DIM)
+        d.add_line(imgui.ImVec2(x - 5, y), imgui.ImVec2(x + 5, y), col, 1.5)
+        if name != section:
+            d.add_line(imgui.ImVec2(x, y - 5), imgui.ImVec2(x, y + 5), col, 1.5)
+        else:
+            imgui.dummy(imgui.ImVec2(0, 2))
+            body(S, sim)
+            imgui.dummy(imgui.ImVec2(0, 8))
+    imgui.end()
+    return opened
+
+
 def main():
     if not glfw.init():
         sys.exit("glfw init failed")
@@ -218,7 +351,7 @@ def main():
     cam = {"yaw": 0.6, "pitch": 0.35, "dist": 52.0}
     paused = controls = False
     sel = None
-    names = list(P.NAMES)
+    section = "Fields"
     last_t = time.time()
     frame = 0
     drag_start = None
@@ -230,7 +363,6 @@ def main():
         imgui.new_frame()
         fbw, fbh = glfw.get_framebuffer_size(win)
         ww, wh = glfw.get_window_size(win)
-        wide = 310
 
         # ---- keys
         if not io.want_text_input:
@@ -286,78 +418,20 @@ def main():
             sel = None
 
         # ---- UI
-        x0 = ww - wide
         paused, controls = draw_top_bar(ww, n, paused, controls)
         clicked = draw_presets(ww, wh, preset)
         if clicked is not None:
             preset, sel = clicked, None
             apply_preset(preset, sim, S)
             n = len(sim.t)
-        if not controls:
-            draw_title(preset)
-            draw_key(sim, wh)
-        else:
-            if window("Physics", 0, 0, wide, 450):
-                S.dt = slider("Timestep", S.dt, 0.001, 0.03, "%.4f")
-                S.substeps = int(imgui.slider_int("Substeps", int(S.substeps), 1, 8)[1])
-                S.time_x = slider("Time x", S.time_x, 0.0, 3.0, "%.2f")
-                S.C = slider("c (speed of light)", S.C, 3.0, 60.0, "%.1f")
-                S.coulomb = slider("Coulomb", S.coulomb, 0.0, 30.0, "%.2f")
-                S.gravity = slider("Gravity", S.gravity, 0.0, 10.0, "%.2f")
-                imgui.separator_text("Fields")
-                for i, ax in enumerate("xyz"):
-                    S.B[i] = slider(f"B_{ax}", S.B[i], -5.0, 5.0, "%.2f")
-                for i, ax in enumerate("xyz"):
-                    S.E[i] = slider(f"E_{ax}", S.E[i], -5.0, 5.0, "%.2f")
-                imgui.separator_text("Interactions")
-                S.pair_thr = slider("Pair Thr (MeV)", S.pair_thr, 1.1, 200.0, "%.1f", log=True)
-                S.pair_prob = slider("Pair prob", S.pair_prob, 0.0, 0.3, "%.3f")
-                S.inel_prob = slider("Inelastic prob", S.inel_prob, 0.0, 1.0, "%.2f")
-            imgui.end()
-
-            if window("Boundary / View", 0, 455, wide, 230):
-                S.bmode = int(imgui.combo("Mode", int(S.bmode), ["reflect", "wrap", "absorb"])[1])
-                S.size = slider("Size", S.size, 6.0, 50.0, "%.1f")
-                S.psize = slider("P.Size", S.psize, 0.05, 0.6, "%.3f")
-                S.trail = int(imgui.slider_int("Trail len", int(S.trail), 2, 96)[1])
-                S.auto_orbit = slider("Auto-orbit", S.auto_orbit, 0.0, 0.5, "%.2f")
-                S.show_photons = imgui.checkbox("Photons shown (Y)", S.show_photons)[1]
-            imgui.end()
-
-            if window("Spawn", 0, 690, wide, 220):
-                S.spawn_type = int(imgui.combo("Type", int(S.spawn_type), names)[1])
-                S.spawn_ke = slider("KE (GeV)", S.spawn_ke, 0.001, 1000.0, "%.3f", log=True)
-                S.spread = slider("Spread", S.spread, 0.0, 1.0, "%.2f")
-                gun = np.array([-0.85 * S.size, 0.0, 0.0])
-                if imgui.button("Spawn 1"):
-                    sim.spawn(S.spawn_type, gun, [1, 0, 0], S.spawn_ke, 1, S.spread)
-                imgui.same_line()
-                if imgui.button("Burst 20"):
-                    sim.spawn(S.spawn_type, gun, [1, 0, 0], S.spawn_ke, 20, S.spread)
-                imgui.same_line()
-                if imgui.button("Clear"):
-                    sim.clear()
-                    sel = None
-                imgui.text_disabled("click a particle to inspect; N cycles")
-            imgui.end()
-
-            if window("Stats", x0, 80, wide, 330):
-                imgui.text("PAUSED" if paused else "RUNNING")
-                imgui.same_line()
-                imgui.text(f"  FPS: {io.framerate:.0f}")
-                imgui.text(f"Particles: {n}   Step: {sim.steps}")
-                imgui.text(f"Sim time: {sim.time:.2f}")
-                for k, v in sim.stats.items():
-                    imgui.text(f"{k.capitalize()}: {v}")
-                E = sim.energy() if n else np.zeros(0)
-                imgui.text(f"KE: {sim.kinetic_energy():.2f} GeV")
-                imgui.text(f"Total E: {float(E.sum()):.2f} GeV")
-                pq = sim.q.sum(0) if n else np.zeros(3)
-                imgui.text(f"|P|: {np.linalg.norm(pq):.3f}   Q: {int(P.CHARGE[sim.t].sum()) if n else 0}")
-            imgui.end()
-
+        draw_title(preset)
+        draw_key(sim, wh)
+        if controls:
+            section = draw_controls(S, sim, ww, wh, section)
+            if not len(sim.t):
+                sel = None
         if sel is not None:
-            if window("Inspector", x0, 610, wide, 190):
+            if window("Inspector", MARGIN, 110, 310, 190):
                 if sel is None or n == 0:
                     imgui.text_disabled("nothing selected")
                 else:
