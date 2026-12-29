@@ -129,21 +129,22 @@ def nbody(sim, S):
     sim.add(t, pos, q)
 
 
-PRESETS = {
-    "1 Beam": beam,
-    "2 Cycl": cyclotron,
-    "3 Gas": gas,
-    "4 LHC": collider,
-    "5 e+e-": epem,
-    "6 Gamma": photon_storm,
-    "7 p-pbar": antimatter,
-    "8 N-body": nbody,
-    "9 Play": lambda sim, S: None,
-    "0 Min": lambda sim, S: None,
-}
+# name, what you are watching, setup function (None = empty box)
+PRESETS = [
+    ("Proton beam", "Protons at 25 GeV hit a block of protons and neutrons", beam),
+    ("Cyclotron", "Charged particles circle in a strong magnetic field", cyclotron),
+    ("Particle gas", "A mix of particles bounces around the box", gas),
+    ("Proton collider", "Two proton beams meet head-on, 100 GeV each", collider),
+    ("Electron–positron", "Electrons and positrons meet and annihilate", epem),
+    ("Gamma rays", "Photons turn into electron–positron pairs near protons", photon_storm),
+    ("Antimatter", "Protons and antiprotons annihilate into pions", antimatter),
+    ("N-body", "Protons and neutrons collapse under exaggerated gravity", nbody),
+    ("Empty box", "Add your own particles from Controls", None),
+]
 
 
-def apply_preset(name, sim, S):
+def apply_preset(k, sim, S):
     sim.clear()
     S.defaults_for_preset()
-    PRESETS[name](sim, S)
+    if PRESETS[k][2]:
+        PRESETS[k][2](sim, S)
